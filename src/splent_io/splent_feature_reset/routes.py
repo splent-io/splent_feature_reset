@@ -1,28 +1,26 @@
-from flask import flash, redirect, render_template, request, url_for
+from flask import current_app, flash, redirect, render_template, request, url_for
 from splent_io.splent_feature_auth.decorators import guest_required
 from splent_io.splent_feature_reset import reset_bp
 from splent_io.splent_feature_reset.services import ResetService
 
 reset_service = ResetService()
 
+# The same answer whether or not the address has an account, so the form
+# does not tell anyone which addresses are registered.
+SENT = "If that address has an account, a link to reset its password is on its way."
+
 
 @reset_bp.route("/reset/forgot", methods=["GET", "POST"])
 @guest_required
 def forgot():
     if request.method == "POST":
-        email = request.form["email"]
+        email = request.form.get("email", "")
         try:
             token = reset_service.send_reset_password_mail(email=email)
             reset_service.add_token(token=token)
-            flash(
-                "Check your email for the instructions to reset your password",
-                "success",
-            )
-        except Exception as exc:
-            flash(
-                f"An error occurred while trying to reset the password: {exc}",
-                "danger",
-            )
+        except Exception:
+            current_app.logger.exception("reset: could not send the link")
+        flash(SENT, "success")
         return redirect(url_for("auth.login"))
     return render_template("forgot/forgot.html")
 
@@ -38,7 +36,13 @@ def reset_password(token):
         return redirect(url_for("auth.login"))
 
     if request.method == "POST":
-        password = request.form["password"]
+        password = request.form.get("password", "")
+        problem = reset_service.password_problem(
+            password, request.form.get("confirm_password", "")
+        )
+        if problem:
+            flash(problem, "danger")
+            return render_template("forgot/reset_password.html"), 400
         reset_service.reset_password(email=email, password=password)
         reset_service.mark_token_as_used(token)
         flash("Your password has been updated!", "success")

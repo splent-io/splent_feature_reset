@@ -7,7 +7,7 @@ def inject_reset_link():
 
 
 register_template_hook("auth.login.form_footer", inject_reset_link)
-register_template_hook("auth.signup.form_footer", inject_reset_link)
+register_template_hook("signup.form_footer", inject_reset_link)
 
 
 # ── Script hooks ─────────────────────────────────────────────────────────────
