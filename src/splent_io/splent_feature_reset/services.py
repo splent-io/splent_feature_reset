@@ -12,8 +12,28 @@ from splent_io.splent_feature_reset.models import ResetToken
 from splent_io.splent_feature_reset.repositories import ResetRepository
 
 TOKEN_MAX_AGE = 3600  # 1 hour
-# auth's rule for a new password (its forms and commands ask for 8).
-MIN_PASSWORD_LENGTH = 8
+# The rule for a new password when the installed auth has no password policy
+# of its own (see _auth_password_problem): the 8 characters auth's forms and
+# commands asked for before it had one.
+FALLBACK_MIN_PASSWORD_LENGTH = 8
+
+
+def _auth_password_problem():
+    """auth's password_problem, or None when the installed auth predates it.
+
+    auth owns the password policy (passwords.py, AUTH_PASSWORD_MIN_LENGTH and
+    the longest password accepted), so a reset link follows the same rule as
+    every other form that sets a password. An older auth, which a product may
+    still pin, has no passwords module, and then reset keeps the fixed rule
+    it had before. An ImportError (no such module, or one without the
+    function) and an AttributeError (a module that fails as it loads) both
+    count as that older auth, so the reset page keeps working either way.
+    """
+    try:
+        from splent_io.splent_feature_auth.passwords import password_problem
+    except (ImportError, AttributeError):
+        return None
+    return password_problem
 
 
 class ResetService(BaseService):
@@ -75,9 +95,21 @@ class ResetService(BaseService):
 
     @staticmethod
     def password_problem(password: str, confirmation: str) -> str | None:
-        """Why the new password cannot be used, or None when it can."""
-        if len(password or "") < MIN_PASSWORD_LENGTH:
-            return f"The password needs at least {MIN_PASSWORD_LENGTH} characters."
+        """Why the new password cannot be used, or None when it can.
+
+        auth's policy decides, translated, as on every other form that sets
+        a password. The reset page always asks for the password twice, so
+        the second copy is compared whatever AUTH_PASSWORD_CONFIRM says. A
+        blank second box does not match.
+        """
+        policy = _auth_password_problem()
+        if policy is not None:
+            return policy(password, confirmation or "")
+        if len(password or "") < FALLBACK_MIN_PASSWORD_LENGTH:
+            return (
+                f"The password needs at least {FALLBACK_MIN_PASSWORD_LENGTH} "
+                "characters."
+            )
         if password != confirmation:
             return "The passwords do not match."
         return None
