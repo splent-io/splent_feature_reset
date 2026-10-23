@@ -1,18 +1,28 @@
-"""A password reset reaches only the account's own address.
+"""A password reset reaches only the account's own address, and works once.
 
 reset looked the account up with the database collation, which matches other
 spellings of an address, then signed the typed text and mailed the link to
 it: a look-alike address could take over the account. It also called a mail
-API that mail no longer offers, so no link was ever sent.
+API that mail no longer offers, so no link was ever sent. The link was a
+signed address that worked until it expired however often it was followed,
+and a malformed one answered 500.
+
+A link now carries one of auth's one-time tokens: the account is found by
+its canonical address, the link goes to the address it has, and following
+it spends it in the same transaction that sets the password.
 """
+
+import re
+from datetime import timedelta
 
 import pytest
 from werkzeug.security import check_password_hash
 
 from splent_framework.db import db
 from splent_io.splent_feature_auth.models import User
+from splent_io.splent_feature_auth.models import AuthToken, utcnow
 from splent_io.splent_feature_auth.repositories import UserRepository
-from splent_io.splent_feature_reset.services import ResetService
+from splent_io.splent_feature_auth.tokens import PASSWORD_RESET, OneTimeTokenService
 from splent_io.splent_feature_reset.signals import reset_submitting
 
 OLD_PASSWORD = "analytical"
@@ -59,8 +69,16 @@ def account(test_client):
 
 
 def _token_for(test_client, address):
+    """A reset link for the account with ``address``, as forgot mails it."""
     with test_client.application.test_request_context():
-        return ResetService().get_serializer().dumps(address, salt="email-confirm")
+        user = UserRepository().find_by_email(address)
+        return OneTimeTokenService().issue(
+            user, PASSWORD_RESET, 3600, target=user.email
+        )
+
+
+def _link_in(body):
+    return re.search(r"/reset/password/(\S+)", body).group(1)
 
 
 def _password_is(test_client, user_id, password):
@@ -83,16 +101,114 @@ def test_the_link_goes_to_the_stored_address(test_client, mail, account):
     assert "/reset/password/" in body
 
 
-def test_a_token_for_another_spelling_is_refused(test_client, mail, account):
-    token = _token_for(test_client, "ADA@example.com")
+def test_an_accented_look_alike_gets_no_link(test_client, mail, account):
+    """The collation took "ädä@example.com" for ada@example.com."""
+    test_client.post("/reset/forgot", data={"email": "\u00e4d\u00e4@example.com"})
 
-    response = test_client.post(
+    assert mail == []
+
+
+def test_a_link_of_the_old_kind_lands_on_a_page_not_an_error(
+    test_client, mail, account
+):
+    """The links mailed before reset used auth's tokens were signed
+    addresses. They, and anything else that is not a token, get the page
+    that offers a new link."""
+    from itsdangerous import URLSafeTimedSerializer
+
+    old = URLSafeTimedSerializer(test_client.application.config["SECRET_KEY"]).dumps(
+        "ada@example.com", salt="email-confirm"
+    )
+    for token in (old, "not-a-token", "a" * 300):
+        page = test_client.get(f"/reset/password/{token}")
+        assert page.status_code == 410
+        assert b'action="/reset/forgot"' in page.data
+        posted = test_client.post(
+            f"/reset/password/{token}",
+            data={"password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD},
+        )
+        assert posted.status_code == 410
+    assert _password_is(test_client, account, OLD_PASSWORD)
+
+
+def test_the_mailed_link_works_once(test_client, mail, account):
+    test_client.post("/reset/forgot", data={"email": "ada@example.com"})
+    token = _link_in(mail[0][2])
+
+    first = test_client.post(
+        f"/reset/password/{token}",
+        data={"password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD},
+    )
+    again = test_client.post(
+        f"/reset/password/{token}",
+        data={"password": "yet-another-one", "confirm_password": "yet-another-one"},
+    )
+
+    assert first.status_code == 302
+    assert again.status_code == 410
+    assert b'data-link-state="used"' in again.data
+    assert _password_is(test_client, account, NEW_PASSWORD)
+
+
+def test_an_expired_link_says_so_and_offers_a_new_one(test_client, mail, account):
+    token = _token_for(test_client, "ada@example.com")
+    with test_client.application.app_context():
+        db.session.query(AuthToken).update(
+            {"expires_at": utcnow() - timedelta(minutes=1)}
+        )
+        db.session.commit()
+
+    page = test_client.get(f"/reset/password/{token}")
+
+    assert page.status_code == 410
+    assert b'data-link-state="expired"' in page.data
+    assert b'action="/reset/forgot"' in page.data
+
+
+def test_a_newer_link_kills_the_older_one_once_followed(test_client, mail, account):
+    older = _token_for(test_client, "ada@example.com")
+    newer = _token_for(test_client, "ada@example.com")
+
+    test_client.post(
+        f"/reset/password/{newer}",
+        data={"password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD},
+    )
+
+    assert test_client.get(f"/reset/password/{older}").status_code == 410
+
+
+def test_the_reset_ends_the_other_sessions(test_client, mail, account):
+    with test_client.application.app_context():
+        before = db.session.get(User, account).session_version
+    token = _token_for(test_client, "ada@example.com")
+
+    test_client.post(
         f"/reset/password/{token}",
         data={"password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD},
     )
 
-    assert response.status_code == 404
-    assert _password_is(test_client, account, OLD_PASSWORD)
+    with test_client.application.app_context():
+        assert db.session.get(User, account).session_version == before + 1
+
+
+def test_a_switched_off_account_gets_no_link(test_client, mail, account):
+    with test_client.application.app_context():
+        db.session.get(User, account).disable()
+        db.session.commit()
+
+    test_client.post("/reset/forgot", data={"email": "ada@example.com"})
+
+    assert mail == []
+
+
+def test_the_page_with_the_token_sends_it_nowhere(test_client, mail, account):
+    token = _token_for(test_client, "ada@example.com")
+
+    page = test_client.get(f"/reset/password/{token}")
+
+    assert page.status_code == 200
+    assert page.headers["Referrer-Policy"] == "no-referrer"
+    assert "no-store" in page.headers["Cache-Control"]
 
 
 def test_a_short_password_is_refused(test_client, mail, account):

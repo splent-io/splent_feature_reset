@@ -1,21 +1,22 @@
-from datetime import datetime, timezone
+from flask import current_app, url_for
+from flask_babel import gettext as _
 
-from flask import abort, current_app, url_for
-from itsdangerous import BadTimeSignature, SignatureExpired, URLSafeTimedSerializer
-from werkzeug.security import generate_password_hash
-
-from splent_framework.db import db
 from splent_framework.services.BaseService import BaseService
 from splent_framework.services.service_locator import service_proxy
-from splent_io.splent_feature_auth.models import User
-from splent_io.splent_feature_reset.models import ResetToken
+from splent_io.splent_feature_reset.config import DEFAULT_TOKEN_MAX_AGE
 from splent_io.splent_feature_reset.repositories import ResetRepository
 
-TOKEN_MAX_AGE = 3600  # 1 hour
 # The rule for a new password when the installed auth has no password policy
 # of its own (see _auth_password_problem): the 8 characters auth's forms and
 # commands asked for before it had one.
 FALLBACK_MIN_PASSWORD_LENGTH = 8
+
+#: What a link can be when it is opened.
+VALID, USED, EXPIRED, UNKNOWN = "valid", "used", "expired", "unknown"
+
+# Through the locator, so a feature that refines AuthenticationService is
+# the one that resolves the account and sets the password.
+authentication_service = service_proxy("AuthenticationService")
 
 
 def _auth_password_problem():
@@ -36,62 +37,82 @@ def _auth_password_problem():
     return password_problem
 
 
+def _tokens():
+    """auth's one-time tokens (auth 1.22 and later)."""
+    from splent_io.splent_feature_auth.tokens import OneTimeTokenService
+
+    return OneTimeTokenService()
+
+
+def _purpose():
+    from splent_io.splent_feature_auth.tokens import PASSWORD_RESET
+
+    return PASSWORD_RESET
+
+
 class ResetService(BaseService):
+    """Reset links, on auth's one-time tokens.
+
+    A link carries 32 random bytes and nothing else: no address, no
+    signature to replay. auth keeps their digest, which account and which
+    address the link went to, when it expires and whether it was used, and
+    spends it in the same transaction that sets the new password
+    (AuthenticationService.reset_password_with_token), so it works once.
+    """
+
     def __init__(self):
         super().__init__(ResetRepository())
 
-    def get_serializer(self):
-        return URLSafeTimedSerializer(current_app.config["SECRET_KEY"])
+    @staticmethod
+    def max_age() -> int:
+        return int(
+            current_app.config.get("RESET_TOKEN_MAX_AGE") or DEFAULT_TOKEN_MAX_AGE
+        )
 
     def send_reset_password_mail(self, email: str) -> str | None:
         """Mail a reset link to the account the address belongs to.
 
-        The typed address only finds the account: the database collation
-        matches other spellings of an address (accents, full-width letters),
-        so the link goes to the address the account was registered with and
-        the token carries that address. Returns the token, or None when there
-        is no such account or the mail did not go out.
+        The typed address only finds the account, by its canonical form
+        (auth compares it byte for byte, so an accented look-alike finds
+        nothing), and the link goes to the address the account has. Nothing
+        is sent for an account that is switched off. Returns the token, or
+        None when there is no such account or the mail did not go out.
         """
-        user = User.query.filter_by(email=(email or "").strip()).first()
-        if not user:
+        user = authentication_service.find_by_email(email)
+        if user is None or not user.email or user.is_disabled:
             return None
 
-        s = self.get_serializer()
-        token = s.dumps(user.email, salt="email-confirm")
+        token = _tokens().issue(user, _purpose(), self.max_age(), target=user.email)
         link = url_for("reset.reset_password", token=token, _external=True)
-        body = (
+        minutes = max(self.max_age() // 60, 1)
+        body = _(
             "Someone asked to reset the password of your account. If it was "
-            f"you, open this link within an hour:\n\n{link}\n\n"
-            "If it was not you, ignore this message: your password stays as it is."
+            "you, open this link within %(minutes)s minutes:\n\n%(link)s\n\n"
+            "The link works once. If it was not you, ignore this message: "
+            "your password stays as it is.",
+            minutes=minutes,
+            link=link,
         )
-        if not service_proxy("MailService").send(user.email, "Password reset", body):
+        if not service_proxy("MailService").send(user.email, _("Password reset"), body):
             current_app.logger.warning("reset: the link was not sent")
             return None
         return token
 
-    def add_token(self, token: str | None):
-        if token is None:
-            return
-        reset_token = ResetToken(token=token)
-        db.session.add(reset_token)
-        db.session.commit()
+    @staticmethod
+    def link_state(token: str) -> str:
+        """VALID, USED, EXPIRED or UNKNOWN, for the page the link opens.
 
-    def get_email_by_token(self, token: str) -> str:
-        s = self.get_serializer()
-        return s.loads(token, salt="email-confirm", max_age=TOKEN_MAX_AGE)
-
-    def check_valid_token(self, token: str):
-        s = self.get_serializer()
-        try:
-            s.loads(token, salt="email-confirm", max_age=TOKEN_MAX_AGE)
-        except (SignatureExpired, BadTimeSignature):
-            abort(404)
-
-    def token_already_used(self, token: str) -> bool:
-        reset_token = self.repository.get_by_column("token", token)
-        if not reset_token:
-            return False
-        return reset_token[0].used_at is not None
+        A token of the old kind (a signed address, from before auth's
+        one-time tokens) is UNKNOWN, as is one that was purged.
+        """
+        stored = _tokens().lookup(token, _purpose())
+        if stored is None:
+            return UNKNOWN
+        if stored.is_used:
+            return USED
+        if stored.is_expired():
+            return EXPIRED
+        return VALID
 
     @staticmethod
     def password_problem(password: str, confirmation: str) -> str | None:
@@ -106,30 +127,33 @@ class ResetService(BaseService):
         if policy is not None:
             return policy(password, confirmation or "")
         if len(password or "") < FALLBACK_MIN_PASSWORD_LENGTH:
-            return (
-                f"The password needs at least {FALLBACK_MIN_PASSWORD_LENGTH} "
-                "characters."
+            return _(
+                "The password needs at least %(length)s characters.",
+                length=FALLBACK_MIN_PASSWORD_LENGTH,
             )
         if password != confirmation:
-            return "The passwords do not match."
+            return _("The passwords do not match.")
         return None
 
-    def reset_password(self, email: str, password: str):
-        user = User.query.filter_by(email=email).first()
-        # The token carries the stored address, so it must match exactly.
-        if not user or user.email != email:
-            abort(404)
-        user.password = generate_password_hash(password)
-        db.session.commit()
-        service_proxy("MailService").send(
-            user.email,
-            "Your password was changed",
-            "The password of your account was just changed. If it was not "
-            "you, reset it again at once and contact the site's team.",
-        )
-
-    def mark_token_as_used(self, token: str):
-        reset_token = self.repository.get_by_column("token", token)
-        if reset_token:
-            reset_token[0].used_at = datetime.now(timezone.utc)
-            db.session.commit()
+    def reset_password(self, token: str, password: str):
+        """Set the new password and spend the link, in one transaction, and
+        tell the owner. Returns the account, or None when the link cannot be
+        used any more (followed meanwhile, expired, or the account was
+        switched off or changed its address)."""
+        user = authentication_service.reset_password_with_token(token, password)
+        if user is None:
+            return None
+        try:
+            service_proxy("MailService").send(
+                user.email,
+                _("Your password was changed"),
+                _(
+                    "The password of your account was just changed, and every "
+                    "session that was open with the old one was closed. If it "
+                    "was not you, reset it again at once and contact the "
+                    "site's team."
+                ),
+            )
+        except Exception:
+            current_app.logger.exception("reset: could not send the notice")
+        return user

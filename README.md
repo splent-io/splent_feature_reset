@@ -18,21 +18,30 @@ product starts. What this feature provides and requires is listed in the
 
 1. `/reset/forgot` asks for an address. On submit, `reset-submitting` is
    sent, and any listener may refuse (see below).
-2. The address finds the account, and the link goes to the address the
-   account was registered with, never to the one typed. The page answers
-   the same whether or not the address has an account, so it does not tell
-   anyone which addresses are registered.
-3. `/reset/password/<token>` opens for an hour. It asks for the new password
+2. The address finds the account by its canonical form (auth compares it
+   byte for byte, so an accented look-alike finds nothing), and the link
+   goes to the address the account has, never to the one typed. A switched
+   off account gets no link. The page answers the same whether or not the
+   address has an account, so it does not tell anyone which addresses are
+   registered.
+3. The link carries one of auth's one-time tokens (auth 1.22 or later): 32
+   random bytes, of which auth keeps only the SHA-256, with the account, the
+   address it went to and its expiry. `/reset/password/<token>` opens for
+   `RESET_TOKEN_MAX_AGE` seconds (an hour). It asks for the new password
    twice and follows auth's password policy, the same as every other form
-   that sets a password.
-4. The password changes, the link is spent, and a mail tells the account
-   its password was changed.
+   that sets a password. The page sends no Referer and is not cached.
+4. In one transaction the link is spent, with the account's other reset
+   links, the password changes, every session of the account ends and the
+   address is marked confirmed, since the link reached it. A mail tells the
+   account its password was changed.
 
 | Case | Result |
 |---|---|
-| A link older than an hour, or not signed by this site | `404` |
-| A link already used | Back to the login, "This reset link has already been used." |
+| A link used, expired, of the old signed kind, or not a link at all | `410`, a page that says so and asks for a new link |
+| The same link followed twice at once | One sets the password, the other gets the `410` page |
 | A password the policy refuses, or two that differ | The page again, with why, and `400` |
+
+The texts are translated to Spanish.
 
 ## Password
 

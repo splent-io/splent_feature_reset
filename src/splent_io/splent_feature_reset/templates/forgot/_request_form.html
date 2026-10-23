@@ -1,0 +1,25 @@
+{# The form that asks for a reset link, on the forgot page and on the page a
+   stale link lands on. #}
+<form action="{{ url_for('reset.forgot') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row">
+        <div class="col-12">
+            <div class="form-group">
+                <label class="form-label" for="email">{{ _('Email') }}</label>
+                <input type="email" class="form-control" id="email" name="email" value="{{ email or '' }}" autocomplete="email" required>
+            </div>
+        </div>
+        {# What another feature adds right above the button, such as
+           a captcha widget. Its check listens to reset-submitting. #}
+        {% set form_fields = render_template_hooks("reset.form_fields") %}
+        {% if form_fields %}
+        <div class="col-12 mt-3">
+            {{ form_fields }}
+        </div>
+        {% endif %}
+        <div class="col-12 mt-3">
+            <button type="submit" class="btn btn-primary">{{ button or _('Reset Password') }}</button>
+        </div>
+    </div>
+</form>

@@ -1,17 +1,26 @@
 from flask import current_app, flash, redirect, render_template, request, url_for
+from flask_babel import gettext as _
+
 from splent_io.splent_feature_auth.decorators import guest_required
 from splent_io.splent_feature_reset import reset_bp
-from splent_io.splent_feature_reset.services import ResetService
+from splent_io.splent_feature_reset.services import VALID, ResetService
 from splent_io.splent_feature_reset.signals import reset_submitting
 
 reset_service = ResetService()
 
+
+def N_(message: str) -> str:
+    """Mark a message for the catalog (pybabel reads N_). It is translated
+    where it is shown, so the constant stays the English text."""
+    return message
+
+
 # The same answer whether or not the address has an account, so the form
 # does not tell anyone which addresses are registered.
-SENT = "If that address has an account, a link to reset its password is on its way."
+SENT = N_("If that address has an account, a link to reset its password is on its way.")
 # A listener of reset-submitting (a captcha) turned the request down. It
 # says nothing about the address either.
-NOT_VERIFIED = "We could not verify this request. Please try again."
+NOT_VERIFIED = N_("We could not verify this request. Please try again.")
 
 
 def _refused_by_a_check() -> bool:
@@ -32,27 +41,45 @@ def forgot():
         # Before the address is looked up, so a refused request sends no
         # mail and learns nothing about which addresses have an account.
         if _refused_by_a_check():
-            flash(NOT_VERIFIED, "danger")
+            flash(_(NOT_VERIFIED), "danger")
             return render_template("forgot/forgot.html", email=email)
         try:
-            token = reset_service.send_reset_password_mail(email=email)
-            reset_service.add_token(token=token)
+            reset_service.send_reset_password_mail(email=email)
         except Exception:
             current_app.logger.exception("reset: could not send the link")
-        flash(SENT, "success")
+        flash(_(SENT), "success")
         return redirect(url_for("auth.login"))
     return render_template("forgot/forgot.html")
+
+
+def _link_no_longer_works(state: str):
+    """The page a stale link lands on: why, and the form for a new one.
+
+    Never a 404 or a 500. The links mailed before reset used auth's tokens
+    land here too, as do links that were followed, expired or purged.
+    """
+    return (
+        render_template("forgot/link_invalid.html", state=state),
+        410,
+    )
+
+
+@reset_bp.after_request
+def _keep_the_link_to_this_page(response):
+    """A page whose address carries the token sends it nowhere else: no
+    Referer to the scripts and images it loads, and no copy in a cache."""
+    if request.endpoint == "reset.reset_password":
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @reset_bp.route("/reset/password/<token>", methods=["GET", "POST"])
 @guest_required
 def reset_password(token):
-    reset_service.check_valid_token(token)
-    email = reset_service.get_email_by_token(token)
-
-    if reset_service.token_already_used(token):
-        flash("This reset link has already been used.", "danger")
-        return redirect(url_for("auth.login"))
+    state = reset_service.link_state(token)
+    if state != VALID:
+        return _link_no_longer_works(state)
 
     if request.method == "POST":
         password = request.form.get("password", "")
@@ -62,8 +89,10 @@ def reset_password(token):
         if problem:
             flash(problem, "danger")
             return render_template("forgot/reset_password.html"), 400
-        reset_service.reset_password(email=email, password=password)
-        reset_service.mark_token_as_used(token)
-        flash("Your password has been updated!", "success")
+        if reset_service.reset_password(token, password) is None:
+            # Followed meanwhile from another tab, expired while the person
+            # typed, or the account changed under it.
+            return _link_no_longer_works(reset_service.link_state(token))
+        flash(_("Your password has been updated. Log in with it."), "success")
         return redirect(url_for("auth.login"))
     return render_template("forgot/reset_password.html")

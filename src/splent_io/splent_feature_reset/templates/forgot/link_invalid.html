@@ -1,0 +1,27 @@
+{% extends "base_template.html" %}
+
+{% block title %}{{ _('Reset password') }}{% endblock %}
+
+{% block content %}
+
+<h1 class="h2 mb-3">{{ _('This link no longer works') }}</h1>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="alert alert-warning" role="alert" data-link-state="{{ state }}">
+            {% if state == 'used' %}
+                {{ _('This reset link has already been used. Each link works once.') }}
+            {% elif state == 'expired' %}
+                {{ _('This reset link has expired.') }}
+            {% else %}
+                {{ _('This reset link has expired or has already been used.') }}
+            {% endif %}
+            {{ _('Ask for a new one below and we will mail it to the address of your account.') }}
+        </div>
+        {% with button = _('Send me a new link') %}
+            {% include "forgot/_request_form.html" %}
+        {% endwith %}
+    </div>
+</div>
+
+{% endblock %}
