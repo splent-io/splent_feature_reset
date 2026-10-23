@@ -13,6 +13,7 @@ from splent_framework.db import db
 from splent_io.splent_feature_auth.models import User
 from splent_io.splent_feature_auth.repositories import UserRepository
 from splent_io.splent_feature_reset.services import ResetService
+from splent_io.splent_feature_reset.signals import reset_submitting
 
 OLD_PASSWORD = "analytical"
 NEW_PASSWORD = "difference-engine"
@@ -26,6 +27,19 @@ class _Mail:
     def send(self, to, subject, body, reply_to=None):
         _Mail.sent.append((to, subject, body))
         return True
+
+
+@pytest.fixture(autouse=True)
+def no_checks():
+    """No listener of reset-submitting: a product may protect the form with
+    a captcha, which these tests do not answer (test_reset_submitting.py
+    covers the checks)."""
+    others = list(reset_submitting.receivers_for(None))
+    for receiver in others:
+        reset_submitting.disconnect(receiver)
+    yield
+    for receiver in others:
+        reset_submitting.connect(receiver)
 
 
 @pytest.fixture

@@ -15,9 +15,17 @@
                 <div class="col-12">
                     <div class="form-group">
                         <label class="form-label" for="email">Email</label>
-                        <input type="email" class="form-control" id="email" name="email" required>
+                        <input type="email" class="form-control" id="email" name="email" value="{{ email or '' }}" required>
                     </div>
                 </div>
+                {# What another feature adds right above the button, such as
+                   a captcha widget. Its check listens to reset-submitting. #}
+                {% set form_fields = render_template_hooks("reset.form_fields") %}
+                {% if form_fields %}
+                <div class="col-12 mt-3">
+                    {{ form_fields }}
+                </div>
+                {% endif %}
                 <div class="col-12 mt-3">
                     <button type="submit" class="btn btn-primary">Reset Password</button>
 
