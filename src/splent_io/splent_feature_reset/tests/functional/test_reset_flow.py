@@ -81,6 +81,17 @@ def _link_in(body):
     return re.search(r"/reset/password/(\S+)", body).group(1)
 
 
+@pytest.fixture
+def auth_1_23():
+    """What auth 1.23 brings (a page that runs no other site's script, the
+    breach check, accounts carried over and accounts without a password of
+    their own). A product that still pins an older auth skips it."""
+    from splent_io.splent_feature_auth import tokens
+
+    if not hasattr(tokens, "keep_token_private"):
+        pytest.skip("this auth is older than 1.23")
+
+
 def _password_is(test_client, user_id, password):
     with test_client.application.app_context():
         return check_password_hash(db.session.get(User, user_id).password, password)
@@ -209,7 +220,15 @@ def test_the_page_with_the_token_sends_it_nowhere(test_client, mail, account):
     assert page.status_code == 200
     assert page.headers["Referrer-Policy"] == "no-referrer"
     assert "no-store" in page.headers["Cache-Control"]
-    # No script of another site runs where the token is.
+
+
+def test_the_page_with_the_token_runs_no_other_sites_script(
+    test_client, mail, account, auth_1_23
+):
+    token = _token_for(test_client, "ada@example.com")
+
+    page = test_client.get(f"/reset/password/{token}")
+
     assert "script-src 'self'" in page.headers.getlist("Content-Security-Policy")[-1]
 
 
@@ -312,7 +331,7 @@ def test_the_reset_asks_twice_even_when_the_product_asks_once(
 
 
 def test_a_password_found_in_a_breach_is_refused(
-    test_client, test_app, monkeypatch, mail, account, in_english
+    test_client, test_app, monkeypatch, mail, account, in_english, auth_1_23
 ):
     """auth's breach check, when the product turns it on, applies here as on
     every form that sets a password. The range API is replaced."""
@@ -341,7 +360,7 @@ def _account_with(test_client, email, **state):
 
 
 def test_a_reset_link_confirms_the_address_of_an_account_carried_over(
-    test_client, mail
+    test_client, mail, auth_1_23
 ):
     """The link reached the address, which is the proof a carried-over
     account was missing."""
@@ -364,7 +383,9 @@ def test_a_reset_link_confirms_the_address_of_an_account_carried_over(
         assert user.may_act_sensitively() is True
 
 
-def test_an_account_a_provider_opened_gets_a_password_of_its_own(test_client, mail):
+def test_an_account_a_provider_opened_gets_a_password_of_its_own(
+    test_client, mail, auth_1_23
+):
     """Nobody knew its password; the one set through the link is usable, so
     the provider can be disconnected afterwards."""
     with test_client.application.app_context():
