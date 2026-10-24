@@ -2,6 +2,12 @@
 reset feature configuration.
 
 Injects environment variables into Flask app.config.
+
+[tool.splent.config_schema] in pyproject.toml declares its type and range.
+A framework that reads it (1.22.0 and later) resolves it itself right after
+inject_config, so a value that is not a positive whole number stops the
+start there instead of keeping the hour below. An older one leaves it to
+this module.
 """
 
 import os

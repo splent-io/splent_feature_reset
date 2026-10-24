@@ -59,3 +59,13 @@ routes    = true
 # Seconds a reset link works. Each link works once whatever this says, and
 # following one spends the account's other reset links.
 RESET_TOKEN_MAX_AGE = 3600
+
+# ── Parameters ────────────────────────────────────────────────────────────
+# The type and limits of the key above, which product:validate checks a
+# product's value against and the framework (1.22.0 and later) resolves at
+# boot: default < product < environment, a value that is not a positive
+# whole number stopping the start instead of falling back to the hour. An
+# older framework ignores it. derivation: the product decides it, and an
+# environment that changes it is drift.
+[tool.splent.config_schema]
+RESET_TOKEN_MAX_AGE = { type = "int", min = 1, bind = "derivation", help = "Seconds a reset link works." }
