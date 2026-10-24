@@ -209,6 +209,8 @@ def test_the_page_with_the_token_sends_it_nowhere(test_client, mail, account):
     assert page.status_code == 200
     assert page.headers["Referrer-Policy"] == "no-referrer"
     assert "no-store" in page.headers["Cache-Control"]
+    # No script of another site runs where the token is.
+    assert "script-src 'self'" in page.headers.getlist("Content-Security-Policy")[-1]
 
 
 def test_a_short_password_is_refused(test_client, mail, account):
@@ -307,3 +309,76 @@ def test_the_reset_asks_twice_even_when_the_product_asks_once(
     assert mismatch.status_code == 400
     assert blank.status_code == 400
     assert _password_is(test_client, account, OLD_PASSWORD)
+
+
+def test_a_password_found_in_a_breach_is_refused(
+    test_client, test_app, monkeypatch, mail, account, in_english
+):
+    """auth's breach check, when the product turns it on, applies here as on
+    every form that sets a password. The range API is replaced."""
+    from splent_io.splent_feature_auth import passwords
+
+    monkeypatch.setitem(test_app.config, "AUTH_PASSWORD_BREACH_CHECK", True)
+    monkeypatch.setattr(passwords, "is_breached", lambda p: p == "password1234")
+
+    refused = _reset_with(test_client, "password1234")
+
+    assert refused.status_code == 400
+    assert "data breach" in refused.get_data(as_text=True)
+    assert _password_is(test_client, account, OLD_PASSWORD)
+    assert _reset_with(test_client, NEW_PASSWORD).status_code == 302
+
+
+# ── Accounts auth 1.23 tells apart ───────────────────────────────────────────
+
+
+def _account_with(test_client, email, **state):
+    with test_client.application.app_context():
+        user = User(email=email, password=OLD_PASSWORD, **state)
+        db.session.add(user)
+        db.session.commit()
+        return user.id
+
+
+def test_a_reset_link_confirms_the_address_of_an_account_carried_over(
+    test_client, mail
+):
+    """The link reached the address, which is the proof a carried-over
+    account was missing."""
+    user_id = _account_with(
+        test_client,
+        "old@example.com",
+        account_origin="legacy_v2",
+        email_verified_at=None,
+    )
+    token = _token_for(test_client, "old@example.com")
+
+    test_client.post(
+        f"/reset/password/{token}",
+        data={"password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD},
+    )
+
+    with test_client.application.app_context():
+        user = db.session.get(User, user_id)
+        assert user.email_verified_via == "reset"
+        assert user.may_act_sensitively() is True
+
+
+def test_an_account_a_provider_opened_gets_a_password_of_its_own(test_client, mail):
+    """Nobody knew its password; the one set through the link is usable, so
+    the provider can be disconnected afterwards."""
+    with test_client.application.app_context():
+        user = User(email="orcid@example.com", has_usable_password=False)
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+    token = _token_for(test_client, "orcid@example.com")
+
+    test_client.post(
+        f"/reset/password/{token}",
+        data={"password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD},
+    )
+
+    with test_client.application.app_context():
+        assert db.session.get(User, user_id).has_usable_password is True
+    assert _password_is(test_client, user_id, NEW_PASSWORD)

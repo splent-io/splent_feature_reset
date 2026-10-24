@@ -67,11 +67,18 @@ def _link_no_longer_works(state: str):
 @reset_bp.after_request
 def _keep_the_link_to_this_page(response):
     """A page whose address carries the token sends it nowhere else: no
-    Referer to the scripts and images it loads, and no copy in a cache."""
-    if request.endpoint == "reset.reset_password":
+    Referer to the scripts and images it loads, no copy in a cache, and,
+    with auth 1.23 and later, no script of another site to read it
+    (auth's keep_token_private)."""
+    if request.endpoint != "reset.reset_password":
+        return response
+    try:
+        from splent_io.splent_feature_auth.tokens import keep_token_private
+    except ImportError:
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
-    return response
+        return response
+    return keep_token_private(response)
 
 
 @reset_bp.route("/reset/password/<token>", methods=["GET", "POST"])

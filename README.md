@@ -29,7 +29,9 @@ product starts. What this feature provides and requires is listed in the
    address it went to and its expiry. `/reset/password/<token>` opens for
    `RESET_TOKEN_MAX_AGE` seconds (an hour). It asks for the new password
    twice and follows auth's password policy, the same as every other form
-   that sets a password. The page sends no Referer and is not cached.
+   that sets a password (with auth 1.23, its breach check too). The page
+   sends no Referer, is not cached and, with auth 1.23, runs no script of
+   another site.
 4. In one transaction the link is spent, with the account's other reset
    links, the password changes, every session of the account ends and the
    address is marked confirmed, since the link reached it. A mail tells the
