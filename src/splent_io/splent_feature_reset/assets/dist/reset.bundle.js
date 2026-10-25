@@ -1,0 +1,1 @@
+document.addEventListener("DOMContentLoaded",function(){if(document.getElementById("reset_password_form")){var e=document.getElementById("password"),t=document.getElementById("confirm_password"),n=document.getElementById("submit_button");function d(){e.value&&t.value&&e.value===t.value?n.disabled=!1:n.disabled=!0}e.addEventListener("input",d),t.addEventListener("input",d)}});
