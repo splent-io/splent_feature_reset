@@ -8,10 +8,10 @@ class ResetBehavior(TaskSet):
 
     @task
     def index(self):
-        response = self.client.get("/reset")
+        response = self.client.get("/reset/forgot")
 
         if response.status_code != 200:
-            print(f"Reset index failed: {response.status_code}")
+            print(f"Reset forgot page failed: {response.status_code}")
 
 
 class ResetUser(HttpUser):

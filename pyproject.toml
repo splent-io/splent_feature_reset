@@ -49,7 +49,7 @@ signals  = []
 
 [tool.splent.contract.extensible]
 services  = ["ResetService"]
-templates = ["forgot/forgot.html", "forgot/link_invalid.html", "forgot/reset_password.html", "hooks/reset_link.html", "reset/index.html"]
+templates = ["forgot/forgot.html", "forgot/link_invalid.html", "forgot/reset_password.html", "hooks/reset_link.html"]
 models    = ["ResetToken"]
 hooks     = ["auth.login.form_footer", "layout.scripts", "reset.form_fields", "signup.form_footer"]
 routes    = true
