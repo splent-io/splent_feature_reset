@@ -3,6 +3,7 @@ from flask_babel import gettext as _
 
 from splent_io.splent_feature_auth.decorators import guest_required
 from splent_io.splent_feature_reset import reset_bp
+from splent_io.splent_feature_reset.errors import PasswordNotChanged
 from splent_io.splent_feature_reset.services import VALID, ResetService
 from splent_io.splent_feature_reset.signals import reset_submitting
 
@@ -96,7 +97,12 @@ def reset_password(token):
         if problem:
             flash(problem, "danger")
             return render_template("forgot/reset_password.html"), 400
-        if reset_service.reset_password(token, password) is None:
+        try:
+            changed = reset_service.reset_password(token, password)
+        except PasswordNotChanged as error:
+            flash(str(error), "danger")
+            return render_template("forgot/reset_password.html"), 503
+        if changed is None:
             # Followed meanwhile from another tab, expired while the person
             # typed, or the account changed under it.
             return _link_no_longer_works(reset_service.link_state(token))

@@ -257,6 +257,36 @@ def test_the_reset_changes_the_password_and_tells_the_owner(test_client, mail, a
     assert [to for to, _, _ in mail] == ["ada@example.com"]
 
 
+def test_a_password_the_database_refuses_asks_to_try_again(
+    test_client, mail, account, monkeypatch
+):
+    """The driver's message goes to the log; the reader is told the link
+    still works, on the same page (ID-15)."""
+    from sqlalchemy.exc import OperationalError
+
+    from splent_io.splent_feature_auth.services import AuthenticationService
+
+    token = _token_for(test_client, "ada@example.com")
+
+    def refuse(self, raw, password):
+        raise OperationalError("UPDATE user", {}, Exception("server has gone away"))
+
+    monkeypatch.setattr(AuthenticationService, "reset_password_with_token", refuse)
+    with test_client.session_transaction() as session:
+        session["locale"] = "en"
+
+    response = test_client.post(
+        f"/reset/password/{token}",
+        data={"password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD},
+    )
+
+    assert response.status_code == 503
+    assert b"could not be changed right now" in response.data
+    assert b"gone away" not in response.data
+    assert _password_is(test_client, account, OLD_PASSWORD)
+    assert mail == []
+
+
 # ── auth's password policy ───────────────────────────────────────────────────
 #
 # The reset page carried its own 8, so a product that asked auth for longer

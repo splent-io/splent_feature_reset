@@ -42,6 +42,7 @@ product starts. What this feature provides and requires is listed in the
 | A link used, expired, of the old signed kind, or not a link at all | `410`, a page that says so and asks for a new link |
 | The same link followed twice at once | One sets the password, the other gets the `410` page |
 | A password the policy refuses, or two that differ | The page again, with why, and `400` |
+| The database refuses the new password | `503`, the page again saying the link still works (`errors.PasswordNotChanged`); the driver's message goes to the log |
 
 The texts are translated to Spanish.
 

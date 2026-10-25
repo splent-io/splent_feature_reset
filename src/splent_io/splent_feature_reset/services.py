@@ -1,9 +1,11 @@
 from flask import current_app, url_for
 from flask_babel import gettext as _
+from sqlalchemy.exc import SQLAlchemyError
 
 from splent_framework.services.BaseService import BaseService
 from splent_framework.services.service_locator import service_proxy
 from splent_io.splent_feature_reset.config import DEFAULT_TOKEN_MAX_AGE
+from splent_io.splent_feature_reset.errors import PasswordNotChanged
 from splent_io.splent_feature_reset.repositories import ResetRepository
 
 # The rule for a new password when the installed auth has no password policy
@@ -139,8 +141,13 @@ class ResetService(BaseService):
         """Set the new password and spend the link, in one transaction, and
         tell the owner. Returns the account, or None when the link cannot be
         used any more (followed meanwhile, expired, or the account was
-        switched off or changed its address)."""
-        user = authentication_service.reset_password_with_token(token, password)
+        switched off or changed its address). PasswordNotChanged when the
+        database refused it: the link is still good."""
+        try:
+            user = authentication_service.reset_password_with_token(token, password)
+        except SQLAlchemyError as exc:
+            current_app.logger.exception("reset: could not set the new password")
+            raise PasswordNotChanged() from exc
         if user is None:
             return None
         try:
