@@ -5,7 +5,7 @@ from splent_io.splent_feature_auth.decorators import guest_required
 from splent_io.splent_feature_reset import reset_bp
 from splent_io.splent_feature_reset.errors import PasswordNotChanged
 from splent_io.splent_feature_reset.services import VALID, ResetService
-from splent_io.splent_feature_reset.signals import reset_submitting
+from splent_framework.guard import form_guard
 
 reset_service = ResetService()
 
@@ -24,14 +24,9 @@ SENT = N_("If that address has an account, a link to reset its password is on it
 NOT_VERIFIED = N_("We could not verify this request. Please try again.")
 
 
-def _refused_by_a_check() -> bool:
-    """Whether a listener of reset-submitting (a captcha, a rate limit)
-    turned this request down. Only an explicit False refuses, so a listener
-    with nothing to say (None) lets it through."""
-    results = reset_submitting.send(
-        None, form=request.form, remoteip=request.remote_addr
-    )
-    return any(value is False for _receiver, value in results)
+# The veto of reset-submitting, the signal a captcha listens to. The budgets
+# of the links are _over_budget's, which say nothing about the address.
+reset_guard = form_guard("reset", "splent_feature_reset")
 
 
 @reset_bp.route("/reset/forgot", methods=["GET", "POST"])
@@ -41,7 +36,7 @@ def forgot():
         email = request.form.get("email", "")
         # Before the address is looked up, so a refused request sends no
         # mail and learns nothing about which addresses have an account.
-        if _refused_by_a_check():
+        if reset_guard.check():
             flash(_(NOT_VERIFIED), "danger")
             return render_template("forgot/forgot.html", email=email)
         # Over the budget the answer is the same and no mail goes out, so
@@ -58,8 +53,8 @@ def forgot():
 
 # How many links one account, and one address, may ask for in the window.
 # The form mails whatever address is typed, so without a budget a script
-# fills someone's inbox with links. auth's throttle counts them, shared by
-# every worker, until the framework has a limiter of its own.
+# fills someone's inbox with links. The framework's limiter counts them,
+# shared by every worker.
 FORGOT_PER_ACCOUNT = 3
 FORGOT_PER_SOURCE = 20
 FORGOT_WINDOW_SECONDS = 3600
@@ -71,11 +66,9 @@ def _over_budget(email: str) -> bool:
     """Whether this request asks for more links than its account, or the
     address it comes from, may have. A request within both is counted."""
     global _budgets
-    from splent_io.splent_feature_auth.throttle import (
-        SharedThrottle,
-        account_identity,
-        bucket_key,
-    )
+    from splent_framework.ratelimit import SharedThrottle, bucket_key, client_ip
+
+    from splent_io.splent_feature_auth.throttle import account_identity
 
     if _budgets is None:
         _budgets = (
@@ -89,12 +82,12 @@ def _over_budget(email: str) -> bool:
     account, source = _budgets
     buckets = (
         (account, bucket_key(account_identity(email))),
-        (source, bucket_key(request.remote_addr)),
+        (source, bucket_key(client_ip())),
     )
     if any(budget.retry_after(key) for budget, key in buckets):
         return True
     for budget, key in buckets:
-        budget.record_failure(key)
+        budget.record(key)
     return False
 
 
