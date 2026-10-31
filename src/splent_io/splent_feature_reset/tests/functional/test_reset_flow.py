@@ -112,6 +112,26 @@ def test_the_link_goes_to_the_stored_address(test_client, mail, account):
     assert "/reset/password/" in body
 
 
+def test_the_link_is_on_the_sites_address_whatever_the_host_header(
+    test_client, mail, account, monkeypatch
+):
+    """The link was built from the request's Host, which the client writes:
+    a request for someone else's address with a forged Host mailed them a
+    link to the forger's site, token included."""
+    monkeypatch.setenv("SERVER_NAME", "hub.example.org")
+    monkeypatch.delenv("PREFERRED_URL_SCHEME", raising=False)
+
+    test_client.post(
+        "/reset/forgot",
+        data={"email": "ada@example.com"},
+        headers={"Host": "evil.example"},
+    )
+
+    [(_, _, body)] = mail
+    assert "https://hub.example.org/reset/password/" in body
+    assert "evil.example" not in body
+
+
 def test_an_accented_look_alike_gets_no_link(test_client, mail, account):
     """The collation took "ädä@example.com" for ada@example.com."""
     test_client.post("/reset/forgot", data={"email": "\u00e4d\u00e4@example.com"})

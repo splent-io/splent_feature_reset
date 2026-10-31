@@ -1,9 +1,10 @@
-from flask import current_app, url_for
+from flask import current_app
 from flask_babel import gettext as _
 from sqlalchemy.exc import SQLAlchemyError
 
 from splent_framework.services.BaseService import BaseService
 from splent_framework.services.service_locator import service_proxy
+from splent_framework.urls import external_url_for
 from splent_io.splent_feature_reset.config import DEFAULT_TOKEN_MAX_AGE
 from splent_io.splent_feature_reset.errors import PasswordNotChanged
 from splent_io.splent_feature_reset.repositories import ResetRepository
@@ -85,7 +86,7 @@ class ResetService(BaseService):
             return None
 
         token = _tokens().issue(user, _purpose(), self.max_age(), target=user.email)
-        link = url_for("reset.reset_password", token=token, _external=True)
+        link = external_url_for("reset.reset_password", token=token)
         minutes = max(self.max_age() // 60, 1)
         body = _(
             "Someone asked to reset the password of your account. If it was "
