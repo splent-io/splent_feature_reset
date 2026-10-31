@@ -89,8 +89,8 @@ class ResetService(BaseService):
         minutes = max(self.max_age() // 60, 1)
         body = _(
             "Someone asked to reset the password of your account. If it was "
-            "you, open this link within %(minutes)s minutes:\n\n%(link)s\n\n"
-            "The link works once. If it was not you, ignore this message: "
+            "you, open this link within %(minutes)s minutes.\n\n%(link)s\n\n"
+            "The link works once. If it was not you, ignore this message and "
             "your password stays as it is.",
             minutes=minutes,
             link=link,

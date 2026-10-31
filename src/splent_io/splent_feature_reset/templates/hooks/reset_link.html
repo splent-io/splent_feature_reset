@@ -1,5 +1,6 @@
+{#- Under the login form: the link itself says where it leads. -#}
 <div class="mt-3">
     <div class="col-lg-6 col-12">
-        {{ _('Forgot your password?') }} <a href="{{ url_for('reset.forgot') }}">{{ _('Click here!') }}</a>
+        <a href="{{ url_for('reset.forgot') }}">{{ _('Forgot your password?') }}</a>
     </div>
 </div>

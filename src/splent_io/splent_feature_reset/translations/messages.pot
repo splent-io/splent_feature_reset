@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-25 03:27+0000\n"
+"POT-Creation-Date: 2026-10-31 01:58+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,8 +19,8 @@ msgstr ""
 
 #: src/splent_io/splent_feature_reset/errors.py:20
 msgid ""
-"Your password could not be changed right now. The link still works: try "
-"again in a few minutes."
+"Your password could not be changed right now. The link still works, so "
+"try again in a few minutes."
 msgstr ""
 
 #: src/splent_io/splent_feature_reset/routes.py:21
@@ -41,11 +41,11 @@ msgstr ""
 #, python-format
 msgid ""
 "Someone asked to reset the password of your account. If it was you, open "
-"this link within %(minutes)s minutes:\n"
+"this link within %(minutes)s minutes.\n"
 "\n"
 "%(link)s\n"
 "\n"
-"The link works once. If it was not you, ignore this message: your "
+"The link works once. If it was not you, ignore this message and your "
 "password stays as it is."
 msgstr ""
 
@@ -78,7 +78,8 @@ msgid "Email"
 msgstr ""
 
 #: src/splent_io/splent_feature_reset/templates/forgot/_request_form.html:22
-msgid "Reset Password"
+#: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:15
+msgid "Send the link"
 msgstr ""
 
 #: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:3
@@ -88,12 +89,19 @@ msgid "Reset password"
 msgstr ""
 
 #: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:7
-msgid "Forgot"
+#: src/splent_io/splent_feature_reset/templates/hooks/reset_link.html:4
+msgid "Forgot your password?"
 msgstr ""
 
-#: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:7
-#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:7
-msgid "password"
+#: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:13
+#, python-format
+msgid ""
+"Type the address you sign in with. We send it a link to choose a new "
+"password, which works for %(minutes)s minutes."
+msgstr ""
+
+#: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:17
+msgid "Back to log in"
 msgstr ""
 
 #: src/splent_io/splent_feature_reset/templates/forgot/link_invalid.html:7
@@ -123,26 +131,18 @@ msgid "Send me a new link"
 msgstr ""
 
 #: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:7
-msgid "Reset"
+msgid "Choose a new password"
 msgstr ""
 
 #: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:17
 msgid "New password"
 msgstr ""
 
-#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:23
+#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:24
 msgid "Confirm new password"
 msgstr ""
 
-#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:28
+#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:29
 msgid "Update Password"
-msgstr ""
-
-#: src/splent_io/splent_feature_reset/templates/hooks/reset_link.html:3
-msgid "Forgot your password?"
-msgstr ""
-
-#: src/splent_io/splent_feature_reset/templates/hooks/reset_link.html:3
-msgid "Click here!"
 msgstr ""
 

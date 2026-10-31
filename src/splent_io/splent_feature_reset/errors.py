@@ -18,7 +18,7 @@ class PasswordNotChanged(RuntimeError):
     code = "password_not_changed"
     message = _l(
         "Your password could not be changed right now. The link still "
-        "works: try again in a few minutes."
+        "works, so try again in a few minutes."
     )
 
     def __init__(self):

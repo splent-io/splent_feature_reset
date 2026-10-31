@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-25 03:27+0000\n"
+"POT-Creation-Date: 2026-10-31 01:58+0000\n"
 "PO-Revision-Date: 2026-10-23 20:22+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -16,23 +16,19 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.17.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 #: src/splent_io/splent_feature_reset/errors.py:20
 msgid ""
-"Your password could not be changed right now. The link still works: try "
-"again in a few minutes."
-msgstr ""
-"Ahora mismo no se ha podido cambiar tu contraseña. El enlace sigue "
-"funcionando: vuelve a intentarlo dentro de unos minutos."
+"Your password could not be changed right now. The link still works, so "
+"try again in a few minutes."
+msgstr "Ahora mismo no se ha podido cambiar tu contraseña. El enlace sigue valiendo, así que vuelve a intentarlo en unos minutos."
 
 #: src/splent_io/splent_feature_reset/routes.py:21
 msgid ""
 "If that address has an account, a link to reset its password is on its "
 "way."
-msgstr ""
-"Si esa dirección tiene una cuenta, te hemos enviado un enlace para "
-"restablecer su contraseña."
+msgstr "Si esa dirección tiene una cuenta, va de camino un enlace para restablecer su contraseña."
 
 #: src/splent_io/splent_feature_reset/routes.py:24
 msgid "We could not verify this request. Please try again."
@@ -46,20 +42,13 @@ msgstr "Tu contraseña se ha actualizado. Inicia sesión con ella."
 #, python-format
 msgid ""
 "Someone asked to reset the password of your account. If it was you, open "
-"this link within %(minutes)s minutes:\n"
+"this link within %(minutes)s minutes.\n"
 "\n"
 "%(link)s\n"
 "\n"
-"The link works once. If it was not you, ignore this message: your "
+"The link works once. If it was not you, ignore this message and your "
 "password stays as it is."
-msgstr ""
-"Alguien ha pedido restablecer la contraseña de tu cuenta. Si has sido tú,"
-" abre este enlace en los próximos %(minutes)s minutos:\n"
-"\n"
-"%(link)s\n"
-"\n"
-"El enlace solo sirve una vez. Si no has sido tú, ignora este mensaje: tu "
-"contraseña no cambia."
+msgstr "Alguien ha pedido restablecer la contraseña de tu cuenta. Si fuiste tú, abre este enlace en los próximos %(minutes)s minutos.\n\n%(link)s\n\nEl enlace funciona una vez. Si no fuiste tú, ignora este mensaje y tu contraseña seguirá igual."
 
 #: src/splent_io/splent_feature_reset/services.py:98
 msgid "Password reset"
@@ -83,18 +72,16 @@ msgid ""
 "The password of your account was just changed, and every session that was"
 " open with the old one was closed. If it was not you, reset it again at "
 "once and contact the site's team."
-msgstr ""
-"La contraseña de tu cuenta acaba de cambiar y se han cerrado todas las "
-"sesiones abiertas con la anterior. Si no has sido tú, restablécela de "
-"nuevo cuanto antes y avisa al equipo del sitio."
+msgstr "La contraseña de tu cuenta acaba de cambiar y se han cerrado todas las sesiones abiertas con la anterior. Si no fuiste tú, restablécela de nuevo cuanto antes y avisa al equipo del sitio."
 
 #: src/splent_io/splent_feature_reset/templates/forgot/_request_form.html:9
 msgid "Email"
 msgstr "Correo electrónico"
 
 #: src/splent_io/splent_feature_reset/templates/forgot/_request_form.html:22
-msgid "Reset Password"
-msgstr "Restablecer contraseña"
+#: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:15
+msgid "Send the link"
+msgstr "Enviar el enlace"
 
 #: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:3
 #: src/splent_io/splent_feature_reset/templates/forgot/link_invalid.html:3
@@ -103,13 +90,20 @@ msgid "Reset password"
 msgstr "Restablecer contraseña"
 
 #: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:7
-msgid "Forgot"
-msgstr "He olvidado"
+#: src/splent_io/splent_feature_reset/templates/hooks/reset_link.html:4
+msgid "Forgot your password?"
+msgstr "¿Has olvidado tu contraseña?"
 
-#: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:7
-#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:7
-msgid "password"
-msgstr "la contraseña"
+#: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:13
+#, python-format
+msgid ""
+"Type the address you sign in with. We send it a link to choose a new "
+"password, which works for %(minutes)s minutes."
+msgstr "Escribe la dirección con la que entras. Le enviamos un enlace para elegir una contraseña nueva, que funciona durante %(minutes)s minutos."
+
+#: src/splent_io/splent_feature_reset/templates/forgot/forgot.html:17
+msgid "Back to log in"
+msgstr "Volver a entrar"
 
 #: src/splent_io/splent_feature_reset/templates/forgot/link_invalid.html:7
 msgid "This link no longer works"
@@ -117,9 +111,7 @@ msgstr "Este enlace ya no funciona"
 
 #: src/splent_io/splent_feature_reset/templates/forgot/link_invalid.html:13
 msgid "This reset link has already been used. Each link works once."
-msgstr ""
-"Este enlace para restablecer la contraseña ya se ha usado. Cada enlace "
-"sirve una sola vez."
+msgstr "Este enlace de restablecimiento ya se ha usado. Cada enlace funciona una vez."
 
 #: src/splent_io/splent_feature_reset/templates/forgot/link_invalid.html:15
 msgid "This reset link has expired."
@@ -140,26 +132,18 @@ msgid "Send me a new link"
 msgstr "Envíame un enlace nuevo"
 
 #: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:7
-msgid "Reset"
-msgstr "Restablecer"
+msgid "Choose a new password"
+msgstr "Elige una contraseña nueva"
 
 #: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:17
 msgid "New password"
 msgstr "Contraseña nueva"
 
-#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:23
+#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:24
 msgid "Confirm new password"
 msgstr "Repite la contraseña nueva"
 
-#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:28
+#: src/splent_io/splent_feature_reset/templates/forgot/reset_password.html:29
 msgid "Update Password"
 msgstr "Actualizar la contraseña"
-
-#: src/splent_io/splent_feature_reset/templates/hooks/reset_link.html:3
-msgid "Forgot your password?"
-msgstr "¿Has olvidado tu contraseña?"
-
-#: src/splent_io/splent_feature_reset/templates/hooks/reset_link.html:3
-msgid "Click here!"
-msgstr "¡Pulsa aquí!"
 
