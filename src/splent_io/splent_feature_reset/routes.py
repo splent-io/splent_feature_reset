@@ -44,13 +44,58 @@ def forgot():
         if _refused_by_a_check():
             flash(_(NOT_VERIFIED), "danger")
             return render_template("forgot/forgot.html", email=email)
-        try:
-            reset_service.send_reset_password_mail(email=email)
-        except Exception:
-            current_app.logger.exception("reset: could not send the link")
+        # Over the budget the answer is the same and no mail goes out, so
+        # the form says nothing about the address either way.
+        if not _over_budget(email):
+            try:
+                reset_service.send_reset_password_mail(email=email)
+            except Exception:
+                current_app.logger.exception("reset: could not send the link")
         flash(_(SENT), "success")
         return redirect(url_for("auth.login"))
     return render_template("forgot/forgot.html")
+
+
+# How many links one account, and one address, may ask for in the window.
+# The form mails whatever address is typed, so without a budget a script
+# fills someone's inbox with links. auth's throttle counts them, shared by
+# every worker, until the framework has a limiter of its own.
+FORGOT_PER_ACCOUNT = 3
+FORGOT_PER_SOURCE = 20
+FORGOT_WINDOW_SECONDS = 3600
+
+_budgets = None
+
+
+def _over_budget(email: str) -> bool:
+    """Whether this request asks for more links than its account, or the
+    address it comes from, may have. A request within both is counted."""
+    global _budgets
+    from splent_io.splent_feature_auth.throttle import (
+        SharedThrottle,
+        account_identity,
+        bucket_key,
+    )
+
+    if _budgets is None:
+        _budgets = (
+            SharedThrottle(
+                "reset.forgot.account", FORGOT_PER_ACCOUNT, FORGOT_WINDOW_SECONDS
+            ),
+            SharedThrottle(
+                "reset.forgot.source", FORGOT_PER_SOURCE, FORGOT_WINDOW_SECONDS
+            ),
+        )
+    account, source = _budgets
+    buckets = (
+        (account, bucket_key(account_identity(email))),
+        (source, bucket_key(request.remote_addr)),
+    )
+    if any(budget.retry_after(key) for budget, key in buckets):
+        return True
+    for budget, key in buckets:
+        budget.record_failure(key)
+    return False
 
 
 def _link_no_longer_works(state: str):

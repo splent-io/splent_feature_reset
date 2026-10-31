@@ -132,6 +132,20 @@ def test_the_link_is_on_the_sites_address_whatever_the_host_header(
     assert "evil.example" not in body
 
 
+def test_an_account_gets_a_few_links_an_hour_not_a_mailbox_full(
+    test_client, mail, account
+):
+    """The form mails whatever address is typed. Past the account's budget
+    the answer is the same and nothing goes out."""
+    from splent_io.splent_feature_reset.routes import FORGOT_PER_ACCOUNT
+
+    for _ in range(FORGOT_PER_ACCOUNT + 2):
+        response = test_client.post("/reset/forgot", data={"email": "ada@example.com"})
+        assert response.status_code == 302
+
+    assert len(mail) == FORGOT_PER_ACCOUNT
+
+
 def test_an_accented_look_alike_gets_no_link(test_client, mail, account):
     """The collation took "ädä@example.com" for ada@example.com."""
     test_client.post("/reset/forgot", data={"email": "\u00e4d\u00e4@example.com"})
