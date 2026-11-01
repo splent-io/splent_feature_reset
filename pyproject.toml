@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splent_feature_reset"
-version = "2.3.0"
+version = "2.4.0"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "LGPL-3.0-or-later"
@@ -31,7 +31,7 @@ routes     = ["/reset/forgot", "/reset/password/<token>"]
 blueprints = ["reset_bp"]
 models     = ["ResetToken"]
 commands   = []
-hooks      = ["auth.login.form_footer", "layout.scripts", "signup.form_footer"]
+hooks      = ["auth.login.form_footer", "layout.scripts"]
 services   = ["ResetService"]
 signals    = ["reset-submitting"]
 translations = ["es"]
@@ -47,7 +47,7 @@ signals  = []
 services  = ["ResetService"]
 templates = ["forgot/forgot.html", "forgot/link_invalid.html", "forgot/reset_password.html", "hooks/reset_link.html"]
 models    = ["ResetToken"]
-hooks     = ["auth.login.form_footer", "layout.scripts", "reset.form_fields", "signup.form_footer"]
+hooks     = ["auth.login.form_footer", "layout.scripts", "reset.form_fields"]
 routes    = true
 
 [tool.splent.config]
