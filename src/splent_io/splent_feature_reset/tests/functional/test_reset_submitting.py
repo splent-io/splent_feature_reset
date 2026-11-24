@@ -19,6 +19,20 @@ from splent_io.splent_feature_reset.signals import reset_submitting
 EMAIL = "ada@example.com"
 
 
+@pytest.fixture(autouse=True)
+def in_english(test_app, test_client, monkeypatch):
+    """These tests read the refusal in English, whatever language the
+    product under test serves by default."""
+    supported = test_app.config.get("BABEL_SUPPORTED_LOCALES") or ["en"]
+    if isinstance(supported, str):
+        supported = [code.strip() for code in supported.split(",") if code.strip()]
+    if "en" not in supported:
+        supported = [*supported, "en"]
+    monkeypatch.setitem(test_app.config, "BABEL_SUPPORTED_LOCALES", list(supported))
+    with test_client.session_transaction() as session:
+        session["locale"] = "en"
+
+
 @pytest.fixture
 def asked(monkeypatch):
     """The addresses a link was asked for, in place of sending one."""
