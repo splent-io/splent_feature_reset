@@ -467,3 +467,98 @@ def test_an_account_a_provider_opened_gets_a_password_of_its_own(
     with test_client.application.app_context():
         assert db.session.get(User, user_id).has_usable_password is True
     assert _password_is(test_client, user_id, NEW_PASSWORD)
+
+
+@pytest.fixture
+def csrf_as_in_production(test_client, monkeypatch):
+    """The product's CSRF check as it runs in production, strict over HTTPS
+    (the tests' configuration turns it off): bound to the test app for one
+    test, and taken away after it."""
+    import copy
+
+    from flask_wtf.csrf import CSRFProtect
+    from splent_framework.managers import csrf_manager
+
+    app = test_client.application
+    for attr in ("before_request_funcs", "template_context_processors"):
+        monkeypatch.setattr(app, attr, copy.copy(getattr(app, attr)))
+        for key, funcs in getattr(app, attr).items():
+            getattr(app, attr)[key] = list(funcs)
+    monkeypatch.setattr(app, "_got_first_request", False)
+    monkeypatch.setitem(app.jinja_env.globals, "csrf_token", None)
+    monkeypatch.setitem(app.extensions, "csrf", None)
+    for key, value in {
+        "WTF_CSRF_ENABLED": True,
+        "WTF_CSRF_SSL_STRICT": True,
+        "WTF_CSRF_CHECK_DEFAULT": True,
+        "WTF_CSRF_METHODS": {"POST"},
+        "WTF_CSRF_FIELD_NAME": "csrf_token",
+        "WTF_CSRF_TIME_LIMIT": 3600,
+    }.items():
+        monkeypatch.setitem(app.config, key, value)
+    csrf = CSRFProtect()
+    for view in csrf_manager._pending_exemptions:
+        csrf.exempt(view)
+    csrf.init_app(app)
+    monkeypatch.setattr(app, "_got_first_request", True)
+    return csrf
+
+
+def _form_token(page):
+    return re.search(
+        r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)
+    ).group(1)
+
+
+def test_a_new_password_is_set_over_https_without_a_referer(
+    test_client, mail, account, csrf_as_in_production
+):
+    # The page sends no Referer (it holds the token), so the browser sends
+    # none with the form: the strict check refused every new password.
+    token = _token_for(test_client, "ada@example.com")
+    https = {"base_url": "https://localhost"}
+    page = test_client.get(f"/reset/password/{token}", **https)
+    assert page.headers["Referrer-Policy"] == "no-referrer"
+
+    response = test_client.post(
+        f"/reset/password/{token}",
+        data={
+            "password": NEW_PASSWORD,
+            "confirm_password": NEW_PASSWORD,
+            "csrf_token": _form_token(page),
+        },
+        **https,
+    )
+
+    assert response.status_code == 302
+    assert _password_is(test_client, account, NEW_PASSWORD)
+
+
+def test_the_new_password_form_still_needs_its_csrf_token(
+    test_client, mail, account, csrf_as_in_production
+):
+    token = _token_for(test_client, "ada@example.com")
+    https = {"base_url": "https://localhost"}
+    test_client.get(f"/reset/password/{token}", **https)
+
+    for sent in ({}, {"csrf_token": "forged"}):
+        response = test_client.post(
+            f"/reset/password/{token}",
+            data={"password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD, **sent},
+            **https,
+        )
+        assert response.status_code == 400
+    assert _password_is(test_client, account, OLD_PASSWORD)
+
+
+def test_the_other_forms_keep_the_strict_check(
+    test_client, mail, csrf_as_in_production
+):
+    page = test_client.get("/reset/forgot", base_url="https://localhost")
+    response = test_client.post(
+        "/reset/forgot",
+        data={"email": "ada@example.com", "csrf_token": _form_token(page)},
+        base_url="https://localhost",
+    )
+    assert response.status_code == 400
+    assert mail == []
