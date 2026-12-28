@@ -570,3 +570,19 @@ def test_the_page_of_a_link_that_no_longer_works_keeps_it_too(test_client):
     assert page.status_code == 410
     assert page.headers["Referrer-Policy"] == "no-referrer"
     assert "no-store" in page.headers["Cache-Control"]
+
+
+def test_links_asked_for_at_once_do_not_pass_the_budget(
+    test_client, mail, account, monkeypatch
+):
+    """Every request saw room before any of them counted."""
+    from splent_framework.ratelimit import SharedThrottle
+
+    from splent_io.splent_feature_reset.routes import FORGOT_PER_ACCOUNT
+
+    monkeypatch.setattr(SharedThrottle, "retry_after", lambda *a, **kw: 0)
+
+    for _ in range(FORGOT_PER_ACCOUNT + 3):
+        test_client.post("/reset/forgot", data={"email": "ada@example.com"})
+
+    assert len(mail) == FORGOT_PER_ACCOUNT

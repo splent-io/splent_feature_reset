@@ -90,9 +90,7 @@ def _over_budget(email: str) -> bool:
     )
     if any(budget.retry_after(key) for budget, key in buckets):
         return True
-    for budget, key in buckets:
-        budget.record(key)
-    return False
+    return any(budget.take(key) for budget, key in buckets)
 
 
 def _link_no_longer_works(state: str):
