@@ -11,7 +11,7 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 authors = [{ name = "DiversoLab", email = "diversolab@us.es" }]
 dependencies = [
-    "splent_framework>=1.30.0",
+    "splent_framework>=1.40.0",
 ]
 
 [tool.setuptools]
@@ -38,7 +38,7 @@ translations = ["es"]
 docker     = []
 
 [tool.splent.contract.requires]
-features = ["auth>=1.22.0", "mail"]
+features = ["auth>=1.29.0", "mail"]
 features_optional = ["signup"]
 env_vars = ["RESET_TOKEN_MAX_AGE"]
 signals  = []

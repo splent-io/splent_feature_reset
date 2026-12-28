@@ -4,6 +4,7 @@ from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms import ValidationError
 
 from splent_io.splent_feature_auth.decorators import guest_required
+from splent_io.splent_feature_auth.tokens import token_page
 from splent_io.splent_feature_reset import reset_bp
 from splent_io.splent_feature_reset.errors import PasswordNotChanged
 from splent_io.splent_feature_reset.services import VALID, ResetService
@@ -106,28 +107,11 @@ def _link_no_longer_works(state: str):
     )
 
 
-@reset_bp.after_request
-def _keep_the_link_to_this_page(response):
-    """A page whose address carries the token sends it nowhere else: no
-    Referer to the scripts and images it loads, no copy in a cache, and,
-    with auth 1.23 and later, no script of another site to read it
-    (auth's keep_token_private)."""
-    if request.endpoint != "reset.reset_password":
-        return response
-    try:
-        from splent_io.splent_feature_auth.tokens import keep_token_private
-    except ImportError:
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Cache-Control"] = "no-store"
-        return response
-    return keep_token_private(response)
-
-
 def _check_form_token():
     """The CSRF check of the form that sets the new password, but for the
     Referer. Over HTTPS the product-wide check (flask_wtf's, strict) wants
     the Referer of every POST, and this page sends none, on purpose
-    (Referrer-Policy: no-referrer, _keep_the_link_to_this_page): every new
+    (Referrer-Policy: no-referrer, token_page): every new
     password was refused with "The referrer header is missing". The form's
     token is still checked here; the Referer would add nothing, as nobody
     can post to this address without the link's own token."""
@@ -141,6 +125,7 @@ def _check_form_token():
 
 @reset_bp.route("/reset/password/<token>", methods=["GET", "POST"])
 @exempt
+@token_page
 @guest_required
 def reset_password(token):
     state = reset_service.link_state(token)

@@ -24,13 +24,13 @@ product starts. What this feature provides and requires is listed in the
    off account gets no link. The page answers the same whether or not the
    address has an account, so it does not tell anyone which addresses are
    registered.
-3. The link carries one of auth's one-time tokens (auth 1.22 or later): 32
+3. The link carries one of auth's one-time tokens (auth 1.29 or later): 32
    random bytes, of which auth keeps only the SHA-256, with the account, the
    address it went to and its expiry. `/reset/password/<token>` opens for
    `RESET_TOKEN_MAX_AGE` seconds (an hour). It asks for the new password
    twice and follows auth's password policy, the same as every other form
-   that sets a password (with auth 1.23, its breach check too). The page
-   sends no Referer, is not cached and, with auth 1.23, runs no script of
+   that sets a password (its breach check too). The page
+   sends no Referer, is not cached and runs no script of
    another site.
 4. In one transaction the link is spent, with the account's other reset
    links, the password changes, every session of the account ends and the

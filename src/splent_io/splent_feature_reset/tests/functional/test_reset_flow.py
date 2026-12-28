@@ -562,3 +562,11 @@ def test_the_other_forms_keep_the_strict_check(
     )
     assert response.status_code == 400
     assert mail == []
+
+
+def test_the_page_of_a_link_that_no_longer_works_keeps_it_too(test_client):
+    page = test_client.get("/reset/password/not-a-token")
+
+    assert page.status_code == 410
+    assert page.headers["Referrer-Policy"] == "no-referrer"
+    assert "no-store" in page.headers["Cache-Control"]
