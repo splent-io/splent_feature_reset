@@ -8,6 +8,7 @@ from splent_io.splent_feature_auth.tokens import token_page
 from splent_io.splent_feature_reset import reset_bp
 from splent_io.splent_feature_reset.errors import PasswordNotChanged
 from splent_io.splent_feature_reset.services import VALID, ResetService
+from splent_framework.front import guarded_form
 from splent_framework.guard import form_guard
 from splent_framework.managers.csrf_manager import exempt
 
@@ -35,6 +36,7 @@ reset_guard = form_guard("reset", "splent_feature_reset")
 
 @reset_bp.route("/reset/forgot", methods=["GET", "POST"])
 @guest_required
+@guarded_form
 def forgot():
     if request.method == "POST":
         email = request.form.get("email", "")
