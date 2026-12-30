@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splent_feature_reset"
-version = "2.6.1"
+version = "2.7.0"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "LGPL-3.0-or-later"
@@ -49,6 +49,9 @@ templates = ["forgot/forgot.html", "forgot/link_invalid.html", "forgot/reset_pas
 models    = ["ResetToken"]
 hooks     = ["auth.login.form_footer", "layout.scripts", "reset.form_fields"]
 routes    = true
+
+[tool.splent.contract.front]
+guarded_form = ["/reset/forgot"]
 
 [tool.splent.config]
 # Seconds a reset link works. Each link works once whatever this says, and
