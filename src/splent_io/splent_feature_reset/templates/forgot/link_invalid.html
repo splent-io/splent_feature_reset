@@ -1,13 +1,13 @@
-{% extends "base_template.html" %}
+{% extends shell('login') %}
 
-{% block title %}{{ _('Reset password') }}{% endblock %}
+{% block title %}{{ _('Reset password') }}{% if site is defined %} · {{ site.name }}{% endif %}{% endblock %}
 
 {% block content %}
+<div class="container section">
+    <div class="form-page">
 
-<h1 class="h2 mb-3">{{ _('This link no longer works') }}</h1>
+        <h1>{{ _('This link no longer works') }}</h1>
 
-<div class="row">
-    <div class="col-md-6">
         <div class="alert alert-warning" role="alert" data-link-state="{{ state }}">
             {% if state == 'used' %}
                 {{ _('This reset link has already been used. Each link works once.') }}
@@ -21,7 +21,7 @@
         {% with button = _('Send me a new link') %}
             {% include "forgot/_request_form.html" %}
         {% endwith %}
+
     </div>
 </div>
-
 {% endblock %}

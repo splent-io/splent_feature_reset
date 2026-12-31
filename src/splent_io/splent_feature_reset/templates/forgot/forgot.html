@@ -1,13 +1,18 @@
-{% extends "base_template.html" %}
+{# The same shell and markup as auth's login form, so the way back in looks
+   like the front door it is reached from: shell('login') names the shell
+   (AUTH_LOGIN_LAYOUT, else the application shell). #}
+{% extends shell('login') %}
 
-{% block title %}{{ _('Reset password') }}{% endblock %}
+{% block title %}{{ _('Reset password') }}{% if site is defined %} · {{ site.name }}{% endif %}{% endblock %}
 
 {% block content %}
+<div class="container section">
+    <div class="form-page">
 
-<h1 class="h2 mb-3">{{ _('Forgot your password?') }}</h1>
+        <h1>{{ _('Forgot your password?') }}</h1>
 
-<div class="row">
-    <div class="col-md-6">
+        {{ flashes() }}
+
         {#- What happens next, before the address is asked for (UXA-48). -#}
         <p class="text-muted">
             {{ _('Type the address you sign in with. We send it a link to choose a new password, which works for %(minutes)s minutes.', minutes=reset_link_minutes()) }}
@@ -15,8 +20,7 @@
         {% set button = _('Send the link') %}
         {% include "forgot/_request_form.html" %}
         <p class="mt-3 mb-0"><a href="{{ url_for('auth.login') }}">{{ _('Back to log in') }}</a></p>
-        {{ flashes() }}
+
     </div>
 </div>
-
 {% endblock %}
