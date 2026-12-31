@@ -2,6 +2,13 @@
    like the front door it is reached from: shell('login') names the shell
    (AUTH_LOGIN_LAYOUT, else the application shell). #}
 {% extends shell('login') %}
+{# The trail a public shell draws: the way back is the login page, not the
+   segments of the address. #}
+{% set breadcrumb = [
+    {'label': _('Home'), 'url': '/'},
+    {'label': _('Log in'), 'url': url_for('auth.login')},
+    {'label': _('Forgot your password?')},
+] %}
 
 {% block title %}{{ _('Reset password') }}{% if site is defined %} · {{ site.name }}{% endif %}{% endblock %}
 

@@ -64,3 +64,19 @@ def test_a_link_that_does_not_work_keeps_the_login_shell(
     html = _page(test_client, "/reset/password/not-a-token")
 
     assert 'id="reset-test-shell"' in html
+
+
+def test_the_trail_leads_back_to_the_login(test_client, test_app, layouts, monkeypatch):
+    """It was made of the segments of the address, 'Home > Reset > Password',
+    none of which is a page."""
+    source = "{% for c in breadcrumb %}[{{ c.label }}|{{ c.url }}]{% endfor %}"
+    loader = ChoiceLoader([DictLoader({STAND_IN: source}), test_app.jinja_loader])
+    monkeypatch.setattr(test_app, "jinja_loader", loader)
+    monkeypatch.setitem(test_app.config, "AUTH_LOGIN_LAYOUT", STAND_IN)
+    test_app.jinja_env.cache.clear()
+
+    trail = _page(test_client, "/reset/password/not-a-token")
+    test_app.jinja_env.cache.clear()
+
+    assert "|/login]" in trail
+    assert trail.count("[") == 3
